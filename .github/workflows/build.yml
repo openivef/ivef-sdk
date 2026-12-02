@@ -18,7 +18,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: windows-latest
+          - os: windows-2022
             container: null
             shell: pwsh
             qt: '6'
@@ -93,11 +93,13 @@ jobs:
           distribution: 'temurin'
           architecture: 'x64'
 
-      - name: Set up Visual Studio shell
+      - name: Select the MSVC 2019 toolset for Qt 6.6.0
         if: runner.os == 'Windows'
-        uses: egor-tensin/vs-shell@v2
+        uses: ilammy/msvc-dev-cmd@v1
         with:
           arch: 'x64'
+          vsversion: '2022'
+          toolset: '14.29'
 
       - name: Build on Windows
         if: runner.os == 'Windows'
