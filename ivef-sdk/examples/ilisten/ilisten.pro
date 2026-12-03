@@ -23,8 +23,10 @@ greaterThan(QT_MAJOR_VERSION, 5) {
    QT += core5compat
 }
 
-# Read ZLIB_DIR from environment
+# Read ZLIB_DIR and ZLIB_LIBNAME (import library name without .lib) from environment
 ZLIB_DIR = $$(ZLIB_DIR)
+ZLIB_LIBNAME = $$(ZLIB_LIBNAME)
+isEmpty(ZLIB_LIBNAME): ZLIB_LIBNAME = zlib
 
 macx {
    CONFIG -= app_bundle
@@ -32,8 +34,8 @@ macx {
 } else {
    LIBS += -L$$IVEF_BUILD_DIR/targets/qt/lib -livef1
    win32 {
-      LIBS += -L$$ZLIB_DIR/lib
-      LIBS += -lzlib
+      !isEmpty(ZLIB_DIR): LIBS += -L$$ZLIB_DIR/lib
+      LIBS += -l$$ZLIB_LIBNAME
    } else {
       LIBS += -lz
    }
