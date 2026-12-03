@@ -80,10 +80,26 @@ jobs:
           triplet: 'x64-windows'
           token: ${{ github.token }}
 
-      - name: Define ZLIB_DIR for qmake
+      - name: Define ZLIB_DIR and ZLIB_LIBNAME for qmake
         if: runner.os == 'Windows'
         run: |
-          echo "ZLIB_DIR=${{ github.workspace }}\vcpkg\installed\x64-windows" >> $env:GITHUB_ENV
+          $zlibDir = Join-Path $env:GITHUB_WORKSPACE 'vcpkg\installed\x64-windows'
+          $libDir  = Join-Path $zlibDir 'lib'
+          Write-Host "Contents of ${libDir}:"
+          Get-ChildItem $libDir -ErrorAction SilentlyContinue | ForEach-Object { Write-Host "  $($_.Name)" }
+          # vcpkg's zlib port has shipped its import library as zlib.lib; newer
+          # upstream zlib builds may name it z.lib. Use whichever is present.
+          $lib = Get-ChildItem $libDir -Filter '*.lib' -ErrorAction SilentlyContinue |
+                 Where-Object { $_.BaseName -match '^z(lib)?$' } |
+                 Sort-Object { $_.BaseName -ne 'zlib' } |
+                 Select-Object -First 1
+          if (-not $lib) {
+            Write-Error "No zlib import library found in $libDir"
+            exit 1
+          }
+          Write-Host "Using $($lib.FullName)"
+          "ZLIB_DIR=$zlibDir" >> $env:GITHUB_ENV
+          "ZLIB_LIBNAME=$($lib.BaseName)" >> $env:GITHUB_ENV
 
       - name: Set up JDK 11 for on Windows
         if: runner.os == 'Windows'
