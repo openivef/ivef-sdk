@@ -22,6 +22,9 @@
 /ivef-sdk/tests/Makefile
 /ivef-sdk/tests/cases/tmp/
 /ivef-sdk/tests/codes/tmp/
+/ivef-sdk/tests/ilisten/Makefile
+/ivef-sdk/tests/ilisten/bin/
+/ivef-sdk/tests/ilisten/tmp/
 /ivef-sdk/tests/java/Makefile
 /ivef-sdk/tests/java/classes/
 /ivef-sdk/tests/java/libdummy.so*

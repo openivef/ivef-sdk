@@ -3,6 +3,6 @@
 ######################################################################
 include(tests.pri)
 
-SUBDIRS = qt java
+SUBDIRS = qt java ilisten
 
 TEMPLATE = subdirs
