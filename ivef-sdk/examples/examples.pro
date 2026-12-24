@@ -5,7 +5,7 @@ include(examples.pri)
 
 ! exists( $$IVEF_EXAMPLES_DIR ) {
     message(Create build examples dir: $$IVEF_EXAMPLES_DIR)
-    system( mkdir $$IVEF_EXAMPLES_DIR )
+    mkpath( $$IVEF_EXAMPLES_DIR )
 }
 
 TEMPLATE = subdirs
