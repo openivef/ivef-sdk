@@ -56,12 +56,14 @@ public:
 signals:
     //! Emitted after complete messages buffered at remote EOF have been delivered.
     void signalInputDrained();
-    //! Emitted on receive setup failure or invalid compressed input; stops until reconnect.
+    //! Emitted when receiving is impossible, e.g. on setup failure; invalid compressed input is skipped instead.
     void signalReceiveError(const QString &reason);
 
 public slots:
     void slotStatisticsTimerFired();
     void slotDisconnected();
+    //! Report the reason and exit with an error.
+    void slotReceiveError(const QString &reason);
     void slotReadyRead();
     void slotConnected();
     void displayError(QAbstractSocket::SocketError socketError);
@@ -76,6 +78,10 @@ private:
     //! Decode incrementally so UTF-8 characters may span TCP reads or inflate chunks.
     void feedBytes(const QByteArray &data);
     void failReceive(const QString &reason);
+#ifdef HAVE_ZLIB
+    //! Drop the corrupt stream and continue at the next zlib header in the current input, if any.
+    void recoverFromInflateError(int error);
+#endif
 
     QTcpSocket  *m_tcpSocket;
     QTextStream *m_log;

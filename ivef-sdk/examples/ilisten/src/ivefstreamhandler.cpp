@@ -50,6 +50,7 @@ IVEFStreamHandler::IVEFStreamHandler(ivef::Parser *parser) {
     m_receiveTimer.setInterval(1);
     connect(&m_receiveTimer, SIGNAL(timeout()), this, SLOT(processReceive()));
     connect(this, SIGNAL(signalInputDrained()), this, SLOT(slotDisconnected()));
+    connect(this, SIGNAL(signalReceiveError(QString)), this, SLOT(slotReceiveError(QString)));
 
     // create a new socket
     m_tcpSocket = new QTcpSocket(this);
@@ -78,6 +79,20 @@ IVEFStreamHandler::~IVEFStreamHandler() {
     if (m_log != NULL)
         delete(m_log);
 }
+
+#ifdef HAVE_ZLIB
+// Whether a zlib stream may start at offset; the last byte is accepted if it can be the first header byte.
+static bool isZlibHeader(const QByteArray &data, int offset) {
+
+    const int cmf = static_cast<unsigned char>(data.at(offset));
+    if ((cmf & 0x0f) != Z_DEFLATED || (cmf >> 4) > 7) // compression method, window size
+        return false;
+    if (offset + 1 >= data.size())
+        return true;
+    const int flg = static_cast<unsigned char>(data.at(offset + 1));
+    return (cmf * 256 + flg) % 31 == 0 && (flg & 0x20) == 0; // checksum, no preset dictionary
+}
+#endif
 
 void IVEFStreamHandler::displayError(QAbstractSocket::SocketError socketError) {
 
@@ -241,6 +256,11 @@ void IVEFStreamHandler::slotDisconnected() {
     std::exit(0);
 }
 
+void IVEFStreamHandler::slotReceiveError(const QString &reason) {
+    std::cerr << "iListen " << reason.toUtf8().constData() << std::endl;
+    std::exit(1);
+}
+
 void IVEFStreamHandler::slotReadyRead() {
 
     if (!m_receiveStopped && !m_receiveTimer.isActive())
@@ -279,10 +299,34 @@ void IVEFStreamHandler::stopReceive() {
 void IVEFStreamHandler::failReceive(const QString &reason) {
 
     stopReceive();
-    std::cerr << reason.toUtf8().constData() << std::endl;
-    emit signalReceiveError(reason);
     m_tcpSocket->abort();
+    emit signalReceiveError(reason);
 }
+
+#ifdef HAVE_ZLIB
+void IVEFStreamHandler::recoverFromInflateError(int error) {
+
+    std::cerr << "Inflate error: " << error << std::endl;
+
+    // The rest of an interrupted message or character will not arrive anymore.
+    m_parser->parseXMLString("", false);
+#if QT_VERSION < QT_VERSION_CHECK(6, 0, 0)
+    m_decoder.reset(QTextCodec::codecForName("UTF-8")->makeDecoder());
+#else
+    m_decoder.resetState();
+#endif
+
+    // A rejected 2 byte stream header may be a stray byte followed by the start of a real header.
+    if (m_strm.total_in == 2)
+        --m_inputOffset;
+    inflateReset( &m_strm );
+
+    // Never go back further than that, to try each byte only once.
+    while (m_inputOffset < m_input.size() && !isZlibHeader(m_input, m_inputOffset))
+        ++m_inputOffset;
+    m_inflatePending = m_inputOffset < m_input.size();
+}
+#endif
 
 void IVEFStreamHandler::processReceive() {
 
@@ -296,7 +340,7 @@ void IVEFStreamHandler::processReceive() {
            && elapsed.elapsed() < RECEIVE_TIME_PER_TURN_MS) {
 #ifdef HAVE_ZLIB
         if ( m_inflatePending ) {
-            QByteArray output(RECEIVE_CHUNK_BYTES, 0);
+            QByteArray output(RECEIVE_CHUNK_BYTES, Qt::Uninitialized);
             m_strm.next_in = reinterpret_cast<Bytef*> (m_input.data() + m_inputOffset);
             m_strm.avail_in = m_input.size() - m_inputOffset;
             m_strm.next_out = reinterpret_cast<Bytef*> (output.data());
@@ -312,8 +356,11 @@ void IVEFStreamHandler::processReceive() {
                     return;
                 }
             } else if ( result != Z_OK && !(result == Z_BUF_ERROR && !m_inflatePending) ) {
-                failReceive("Invalid compressed stream");
-                return;
+                // deliver what was received correctly, then continue with the next stream
+                bytesFed += output.size();
+                feedBytes(output);
+                recoverFromInflateError(result);
+                continue;
             }
             bytesFed += output.size();
             feedBytes(output);

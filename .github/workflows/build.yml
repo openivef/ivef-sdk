@@ -162,6 +162,13 @@ jobs:
           . ./set_ld_library_path
           ./ilisten --help
 
+      - name: Test ilisten receive errors
+        if: runner.os == 'Linux'
+        working-directory: ivef-sdk/build/examples
+        run: |
+          . ./set_ld_library_path
+          ../../tests/ilisten/bin/testilisten ./ilisten
+
       - name: Verify example isim
         if: runner.os == 'Linux' && matrix.qt == '6'
         working-directory: ivef-sdk/build/examples
