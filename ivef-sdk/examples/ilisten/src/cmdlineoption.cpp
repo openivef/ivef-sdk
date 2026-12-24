@@ -21,7 +21,7 @@
 
 #include <QStringList>
 #include <QStack>
-#include <QRegExp>
+#include <QRegularExpression>
 
 #include "cmdlineoption.h"
 
@@ -76,7 +76,7 @@ void CmdLineOptions::parse( int &argc, char **argv ) {
     int i;
     QStringList arglist;
     QString argument;
-    QRegExp rx;
+    QRegularExpression rx;
     QStack<int> stack;
 
     // convenience only: put arguments in a list
@@ -91,28 +91,28 @@ void CmdLineOptions::parse( int &argc, char **argv ) {
 
         // boolean
         rx.setPattern( "^--([A-Za-z0-9]+)$" );
-        if ( rx.indexIn( argument ) != -1 ) {
-            if ( m_Options.contains( rx.cap(1) ) && ( m_Options.value( rx.cap(1) ).getType() == CmdLineOption::BOOLEAN ) ) {
+        if ( QRegularExpressionMatch match = rx.match( argument ); match.hasMatch() ) {
+            if ( m_Options.contains( match.captured(1) ) && ( m_Options.value( match.captured(1) ).getType() == CmdLineOption::BOOLEAN ) ) {
                 stack.push( i );
-                m_Options[ rx.cap(1) ].setVal( true );
+                m_Options[ match.captured(1) ].setVal( true );
             }
         }
 
         // text
         rx.setPattern( "^--([A-Za-z0-9]+)=(\\S+)$" );
-        if ( rx.indexIn( argument ) != -1 ) {
-            if ( m_Options.contains( rx.cap(1) ) && ( m_Options.value( rx.cap(1) ).getType() == CmdLineOption::TEXT ) ) {
+        if ( QRegularExpressionMatch match = rx.match( argument ); match.hasMatch() ) {
+            if ( m_Options.contains( match.captured(1) ) && ( m_Options.value( match.captured(1) ).getType() == CmdLineOption::TEXT ) ) {
                 stack.push( i );
-                m_Options[ rx.cap(1) ].setVal( rx.cap(2) );
+                m_Options[ match.captured(1) ].setVal( match.captured(2) );
             }
         }
 
         // integer
         rx.setPattern( "^--([A-Za-z0-9]+)=(\\d+)$" );
-        if ( rx.indexIn( argument ) != -1 ) {
-            if ( m_Options.contains( rx.cap(1) ) && ( m_Options.value( rx.cap(1) ).getType() == CmdLineOption::INTEGER ) ) {
+        if ( QRegularExpressionMatch match = rx.match( argument ); match.hasMatch() ) {
+            if ( m_Options.contains( match.captured(1) ) && ( m_Options.value( match.captured(1) ).getType() == CmdLineOption::INTEGER ) ) {
                 stack.push( i );
-                m_Options[ rx.cap(1) ].setVal( rx.cap(2).toInt() );
+                m_Options[ match.captured(1) ].setVal( match.captured(2).toInt() );
             }
         }
     }
